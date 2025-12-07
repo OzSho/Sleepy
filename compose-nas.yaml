@@ -1,0 +1,37 @@
+# Activity Monitor - NAS Server Configuration
+# Deploy this on the NAS (192.168.31.54)
+
+services:
+  activity-monitor:
+    image: git.skserver.giize.com/oz/sleepy:latest
+    container_name: activity-monitor
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./data:/data
+    environment:
+      # Monitoring configuration
+      - IDLE_TIMEOUT=1800  # 30 minutes
+      - CHECK_INTERVAL=300  # Check every 5 minutes
+      - SHUTDOWN_WEBHOOK_URL=http://192.168.31.11:8123/api/webhook/shutdown_nas_idle
+      
+      # Service checks for NAS
+      
+      # Immich - Check API stats for active users/uploads
+      - SERVICE_IMMICH=http_requests,http://localhost:2283/api/server-info/stats
+      
+      # Alternative: Check Immich container logs
+      # - SERVICE_IMMICH=docker_logs,immich_server,POST,5m
+      
+      # Check SMB connections on port 445
+      # - SERVICE_SMB=tcp_connections,445
+      
+      # Check NFS connections on port 2049
+      # - SERVICE_NFS=tcp_connections,2049
+      
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

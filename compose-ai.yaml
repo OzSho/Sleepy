@@ -1,0 +1,38 @@
+# Activity Monitor - AI Server Configuration
+# Deploy this on the AI server (192.168.31.12)
+
+services:
+  activity-monitor:
+    image: git.skserver.giize.com/oz/sleepy:latest
+    container_name: activity-monitor
+    restart: unless-stopped
+    network_mode: host  # Easier access to Docker and services
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./data:/data
+    environment:
+      # Monitoring configuration
+      - IDLE_TIMEOUT=1800  # 30 minutes (in seconds)
+      - CHECK_INTERVAL=300  # Check every 5 minutes (in seconds)
+      - SHUTDOWN_WEBHOOK_URL=http://192.168.31.11:8123/api/webhook/shutdown_ai_idle
+      
+      # Service checks - Add/remove services as needed
+      # Format: SERVICE_<NAME>=type,target,params...
+      
+      # Jellyfin - Check active sessions via API
+      - SERVICE_JELLYFIN=http_requests,http://localhost:8096/Sessions
+      
+      # Ollama - Check recent POST requests in logs (last 5 minutes)
+      - SERVICE_OLLAMA=docker_logs,ollama,POST,5m
+      
+      # Open-WebUI - Check for recent activity in logs
+      - SERVICE_OPENWEBUI=docker_logs,open-webui,POST,5m
+      
+      # Alternative: Check TCP connections on port
+      # - SERVICE_JELLYFIN=tcp_connections,8096
+      
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
