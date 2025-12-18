@@ -11,21 +11,23 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./data:/data
     environment:
-      # Monitoring configuration
-      - IDLE_TIMEOUT=1800  # 30 minutes (in seconds)
-      - CHECK_INTERVAL=60  # Check every 1 minute (in seconds)
+      # Grace period before shutdown when all services are idle (seconds)
+      - IDLE_TIMEOUT=1800
+      # Polling cadence (seconds)
+      - CHECK_INTERVAL=60
+      # Webhook to trigger when idle threshold is reached
       - SHUTDOWN_WEBHOOK_URL=http://192.168.31.11:8123/api/webhook/shutdown_ai_idle
       
-      # Service checks - Add/remove services as needed
+      # Service checks (type must be one of http, docker, tcp)
       # Format: SERVICE_<NAME>=type,target
       
-      # Jellyfin - Check if reachable
-      - SERVICE_JELLYFIN=http,http://192.168.31.12:8096/Sessions
+      # Jellyfin - Check if container is running
+      - SERVICE_JELLYFIN=docker,jellyfin
       
-      # Ollama - Check if container is running
+      # Ollama - make sure the container stays running
       - SERVICE_OLLAMA=docker,ollama
       
-      # Open-WebUI - Check if container is running
+      # Open-WebUI - verify its container is running
       - SERVICE_OPENWEBUI=docker,open-webui
       
       # Alternative: Check TCP connections on port

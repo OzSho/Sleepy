@@ -10,12 +10,12 @@ import socket
 import subprocess
 from datetime import datetime
 
-VERSION = "2.0.0"
-IDLE_TIMEOUT = 1800  # 30 minutes grace period at startup
-CHECK_INTERVAL = 60  # Check every minute
+VERSION = "2.1.0"
+IDLE_TIMEOUT = int(os.getenv('IDLE_TIMEOUT', '1800'))  # Configurable per deployment
+CHECK_INTERVAL = int(os.getenv('CHECK_INTERVAL', '60'))  # Configurable poll cadence
 WEBHOOK_URL = os.getenv('SHUTDOWN_WEBHOOK_URL', '')
 
-# Track start time for the 30-minute grace period
+# Track start time for uptime reporting
 START_TIME = time.time()
 
 def get_uptime():
@@ -83,7 +83,8 @@ def trigger_shutdown():
 
 def main():
     log(f"Sleepy v{VERSION} starting up...")
-    log(f"Grace period: {IDLE_TIMEOUT}s")
+    log(f"Idle timeout configured to {IDLE_TIMEOUT}s")
+    log(f"Check interval set to {CHECK_INTERVAL}s")
     
     services = parse_services()
     if not services:
@@ -94,10 +95,14 @@ def main():
     for name, config in services.items():
         log(f"  - {name}: {config['type']} -> {config['target']}")
 
+    observed_activity = False
+    idle_since = None
+
     while True:
         try:
             active_services = 0
             total_services = len(services)
+            now = time.time()
             
             log("--- Checking Status ---")
             
@@ -115,19 +120,32 @@ def main():
                 
                 if is_up:
                     active_services += 1
+                    observed_activity = True
 
             uptime = get_uptime()
             log(f"Summary: {active_services}/{total_services} services UP. Uptime: {int(uptime)}s")
 
-            if active_services == 0:
-                if uptime > IDLE_TIMEOUT:
-                    log("All services are DOWN and grace period expired. Shutting down.")
-                    trigger_shutdown()
-                    # Sleep a long time to prevent spamming if shutdown fails/takes time
-                    time.sleep(300)
+            if active_services > 0:
+                if idle_since is not None:
+                    log("Activity detected again - resetting idle timer.")
+                idle_since = None
+            else:
+                if not observed_activity:
+                    log("No service has reported UP yet; waiting before starting idle timer.")
                 else:
-                    remaining = IDLE_TIMEOUT - uptime
-                    log(f"All services DOWN. Waiting for grace period ({int(remaining)}s remaining).")
+                    if idle_since is None:
+                        idle_since = now
+                        log("All services DOWN - starting idle countdown.")
+
+                    idle_duration = now - idle_since
+                    remaining = IDLE_TIMEOUT - idle_duration
+                    if idle_duration >= IDLE_TIMEOUT:
+                        log("Idle timeout reached with all services DOWN. Triggering shutdown.")
+                        trigger_shutdown()
+                        idle_since = None
+                        time.sleep(300)
+                    else:
+                        log(f"All services DOWN. Countdown: {int(idle_duration)}s elapsed, {int(max(remaining,0))}s to go.")
             
         except Exception as e:
             log(f"Error in monitoring loop: {e}")
