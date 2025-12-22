@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Starting {{ server }} Server...</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+        }
+        
+        .container {
+            text-align: center;
+            padding: 3rem;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            max-width: 600px;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            animation: fadeIn 0.5s ease-in;
+        }
+        
+        .icon {
+            font-size: 5rem;
+            margin-bottom: 2rem;
+            animation: pulse 2s ease-in-out infinite;
+        }
+        
+        .message {
+            font-size: 1.2rem;
+            margin-bottom: 2rem;
+            opacity: 0.9;
+        }
+        
+        .timer {
+            font-size: 3rem;
+            font-weight: bold;
+            margin: 2rem 0;
+            font-family: 'Courier New', monospace;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 2rem;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: white;
+            width: 0%;
+            transition: width 0.5s linear;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .spinner {
+            margin: 2rem auto;
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="icon">🚀</div>
+        <h1>Waking up {{ server }} Server</h1>
+        <p class="message">Your server is starting up. You'll be redirected automatically.</p>
+        
+        <div class="spinner"></div>
+        
+        <div class="timer" id="timer">{{ wait_time }}</div>
+        <p style="opacity: 0.7;">seconds remaining</p>
+        
+        <div class="progress-bar">
+            <div class="progress-fill" id="progress"></div>
+        </div>
+    </div>
+    
+    <script>
+        let timeLeft = {{ wait_time }};
+        const totalTime = {{ wait_time }};
+        const targetUrl = "{{ target_url }}";
+        const serverName = "{{ server }}".toLowerCase();
+        const checkInterval = 5000; // Check every 5 seconds
+        let lastCheck = Date.now();
+        
+        const timerEl = document.getElementById('timer');
+        const progressEl = document.getElementById('progress');
+        
+        // Function to check if server is ready via backend
+        async function checkServerStatus() {
+            try {
+                const response = await fetch(`/status/${serverName}`);
+                const data = await response.json();
+                
+                if (data.online) {
+                    // Server is online, redirect immediately
+                    window.location.href = targetUrl;
+                    return true;
+                }
+                return false;
+            } catch (e) {
+                console.log('Status check failed:', e);
+                return false;
+            }
+        }
+        
+        function updateTimer() {
+            timerEl.textContent = timeLeft;
+            const progress = ((totalTime - timeLeft) / totalTime) * 100;
+            progressEl.style.width = progress + '%';
+            
+            // Check if it's time to test server status
+            const now = Date.now();
+            if (now - lastCheck >= checkInterval) {
+                lastCheck = now;
+                checkServerStatus();
+            }
+            
+            if (timeLeft <= 0) {
+                // Time's up, redirect anyway
+                window.location.href = targetUrl;
+            } else {
+                timeLeft--;
+                setTimeout(updateTimer, 1000);
+            }
+        }
+        
+        // Start the countdown
+        updateTimer();
+        
+        // Do an initial check after 5 seconds
+        setTimeout(() => checkServerStatus(), 5000);
+    </script>
+</body>
+</html>
