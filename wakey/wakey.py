@@ -51,7 +51,7 @@ def is_server_online(ip, port=80, timeout=2):
 
 @app.route('/wake/<server>')
 def wake_server(server):
-    """Trigger webhook and show splash page or redirect if already online"""
+    """Show confirmation page or redirect if already online"""
     server = server.lower()
     
     if server not in SERVERS:
@@ -64,7 +64,27 @@ def wake_server(server):
         # Server is already online, redirect immediately
         return redirect(config['target_url'], code=302)
     
-    # Server is offline, trigger the webhook
+    # Server is offline, show confirmation page
+    return render_template('confirm.html', 
+                         server=server.upper(),
+                         server_lower=server,
+                         target_url=config['target_url'])
+
+@app.route('/wake/<server>/trigger')
+def trigger_wake(server):
+    """Actually trigger the webhook after user confirmation"""
+    server = server.lower()
+    
+    if server not in SERVERS:
+        return f"Unknown server: {server}. Available: {', '.join(SERVERS.keys())}", 404
+    
+    config = SERVERS[server]
+    
+    # Check if server came online already
+    if is_server_online(config['check_ip'], config['check_port']):
+        return redirect(config['target_url'], code=302)
+    
+    # Trigger the webhook
     try:
         requests.post(config['webhook_url'], timeout=2)
         print(f"Triggered webhook for {server}: {config['webhook_url']}")
