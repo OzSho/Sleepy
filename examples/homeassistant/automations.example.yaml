@@ -1,0 +1,137 @@
+# Home Assistant Automations for Sleepy/Wakey
+# Add these to your Home Assistant configuration.yaml or automations.yaml
+#
+# Prerequisites:
+# - Wake-on-LAN integration configured
+# - Server power switches (smart plug, IPMI, etc.)
+# - Binary sensors for server online status
+
+# ===========================================
+# WAKE SERVER AUTOMATIONS
+# ===========================================
+
+# Wake AI Server via webhook
+- id: wake_ai_server
+  alias: "Wake AI Server"
+  trigger:
+    - platform: webhook
+      webhook_id: "wake_ai"  # URL: /api/webhook/wake_ai
+  action:
+    - service: wake_on_lan.send_magic_packet
+      data:
+        mac: "AA:BB:CC:DD:EE:FF"  # Replace with your server's MAC
+        # broadcast_address: "10.0.0.255"  # Optional: specify broadcast address
+    - service: notify.persistent_notification
+      data:
+        title: "Server Wake"
+        message: "AI Server wake signal sent"
+  mode: single
+
+# Wake NAS Server via webhook
+- id: wake_nas_server
+  alias: "Wake NAS Server"
+  trigger:
+    - platform: webhook
+      webhook_id: "wake_nas"  # URL: /api/webhook/wake_nas
+  action:
+    - service: wake_on_lan.send_magic_packet
+      data:
+        mac: "11:22:33:44:55:66"  # Replace with your NAS MAC
+    - service: notify.persistent_notification
+      data:
+        title: "Server Wake"
+        message: "NAS wake signal sent"
+  mode: single
+
+# ===========================================
+# SHUTDOWN SERVER AUTOMATIONS
+# ===========================================
+
+# Shutdown AI Server when idle (triggered by Sleepy)
+- id: shutdown_ai_when_idle
+  alias: "Shutdown AI Server When Idle"
+  trigger:
+    - platform: webhook
+      webhook_id: "shutdown_ai_idle"  # URL: /api/webhook/shutdown_ai_idle
+  condition:
+    # Only shutdown if server is actually online
+    - condition: state
+      entity_id: binary_sensor.ai_server_online
+      state: 'on'
+  action:
+    # Notify before shutdown
+    - service: notify.persistent_notification
+      data:
+        title: "AI Server Auto-Shutdown"
+        message: "AI Server will shutdown in 5 minutes due to inactivity"
+    
+    # Grace period before actual shutdown
+    - delay:
+        minutes: 5
+    
+    # Check again if still idle (in case activity resumed)
+    - condition: state
+      entity_id: binary_sensor.ai_server_online
+      state: 'on'
+    
+    # Perform shutdown (choose one method)
+    # Option 1: Smart plug/switch
+    - service: switch.turn_off
+      target:
+        entity_id: switch.ai_server_power
+    
+    # Option 2: SSH command (requires shell_command setup)
+    # - service: shell_command.shutdown_ai_server
+    
+    # Option 3: IPMI (requires command_line setup)
+    # - service: shell_command.ipmi_shutdown_ai
+  mode: single
+
+# Shutdown NAS when idle
+- id: shutdown_nas_when_idle
+  alias: "Shutdown NAS When Idle"
+  trigger:
+    - platform: webhook
+      webhook_id: "shutdown_nas_idle"
+  condition:
+    - condition: state
+      entity_id: binary_sensor.nas_online
+      state: 'on'
+  action:
+    - service: notify.persistent_notification
+      data:
+        title: "NAS Auto-Shutdown"
+        message: "NAS will shutdown in 5 minutes due to inactivity"
+    - delay:
+        minutes: 5
+    - service: switch.turn_off
+      target:
+        entity_id: switch.nas_power
+  mode: single
+
+# ===========================================
+# BINARY SENSORS FOR SERVER STATUS
+# ===========================================
+# Add to configuration.yaml under binary_sensor:
+
+# binary_sensor:
+#   - platform: ping
+#     name: "AI Server Online"
+#     host: 10.0.0.10
+#     count: 2
+#     scan_interval: 30
+#
+#   - platform: ping
+#     name: "NAS Online"
+#     host: 10.0.0.20
+#     count: 2
+#     scan_interval: 30
+
+# ===========================================
+# SHELL COMMANDS (Optional)
+# ===========================================
+# Add to configuration.yaml if using SSH shutdown:
+
+# shell_command:
+#   shutdown_ai_server: "ssh -i /config/ssh_keys/id_rsa user@10.0.0.10 'sudo shutdown -h now'"
+#   shutdown_nas: "ssh -i /config/ssh_keys/id_rsa user@10.0.0.20 'sudo shutdown -h now'"

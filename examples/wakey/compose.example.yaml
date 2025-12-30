@@ -1,0 +1,90 @@
+# Wakey Wake-on-LAN Service - Example Docker Compose Configuration
+# Copy this file and customize for your environment
+#
+# Usage:
+#   cp compose.example.yaml compose.yaml
+#   # Edit compose.yaml with your values
+#   docker compose up -d
+
+services:
+  wakey:
+    # Option 1: Use pre-built image from GitHub Container Registry
+    image: ghcr.io/ozsho/wakey:latest
+    
+    # Option 2: Build locally
+    # build:
+    #   context: ../../wakey
+    #   dockerfile: Dockerfile
+    
+    container_name: wakey
+    restart: unless-stopped
+    
+    # Use bridge network if using reverse proxy (Traefik, nginx, etc.)
+    networks:
+      - proxy
+    
+    # Or expose port directly (uncomment if not using reverse proxy)
+    # ports:
+    #   - "5000:5000"
+    
+    environment:
+      # ===========================================
+      # SERVER CONFIGURATION
+      # ===========================================
+      # Format: SERVER_<NAME>=webhook_url,target_url,check_ip,check_port,wait_time
+      #
+      # Parameters:
+      #   webhook_url  - URL to POST to wake the server (Home Assistant webhook)
+      #   target_url   - URL to redirect to once server is online
+      #   check_ip     - IP address to check for server availability
+      #   check_port   - Port to check for server availability
+      #   wait_time    - Maximum seconds to wait for server to boot
+      # ===========================================
+      
+      # Example: AI Server with Jellyfin
+      - SERVER_AI=http://YOUR_HA_IP:8123/api/webhook/wake_ai,http://jellyfin.example.com,10.0.0.10,8096,120
+      
+      # Example: NAS Server
+      - SERVER_NAS=http://YOUR_HA_IP:8123/api/webhook/wake_nas,https://files.example.com,10.0.0.20,443,240
+      
+      # Example: Media Server
+      - SERVER_MEDIA=http://YOUR_HA_IP:8123/api/webhook/wake_media,http://plex.example.com,10.0.0.30,32400,180
+    
+    # ===========================================
+    # REVERSE PROXY LABELS (Traefik example)
+    # ===========================================
+    # Uncomment and customize if using Traefik
+    # labels:
+    #   - "traefik.enable=true"
+    #   - "traefik.http.routers.wakey.rule=Host(`wake.example.com`)"
+    #   - "traefik.http.routers.wakey.entrypoints=websecure"
+    #   - "traefik.http.routers.wakey.tls.certresolver=letsencrypt"
+    #   - "traefik.http.services.wakey.loadbalancer.server.port=5000"
+    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  proxy:
+    external: true
+
+# ===========================================
+# USAGE
+# ===========================================
+#
+# Once deployed, access servers via:
+#   http://wakey-host:5000/wake/<server-name>
+#
+# Examples:
+#   http://wake.example.com/wake/ai      → Wakes AI server, redirects to Jellyfin
+#   http://wake.example.com/wake/nas     → Wakes NAS server, redirects to files
+#   http://wake.example.com/wake/media   → Wakes media server, redirects to Plex
+#
+# API Endpoints:
+#   GET /wake/<server>          → Show confirmation page
+#   GET /wake/<server>/trigger  → Trigger wake and show splash
+#   GET /status/<server>        → Check if server is online (JSON)
+#   GET /servers                → List all configured servers (JSON)

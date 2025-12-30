@@ -1,0 +1,92 @@
+# Sleepy Activity Monitor - Example Docker Compose Configuration
+# Copy this file and customize for your environment
+#
+# Usage:
+#   cp compose.example.yaml compose.yaml
+#   # Edit compose.yaml with your values
+#   docker compose up -d
+
+services:
+  sleepy:
+    # Option 1: Use pre-built image from GitHub Container Registry
+    image: ghcr.io/ozsho/sleepy:latest
+    
+    # Option 2: Build locally
+    # build:
+    #   context: ../../sleepy
+    #   dockerfile: Dockerfile
+    
+    container_name: sleepy
+    restart: unless-stopped
+    
+    # Host network mode required for Docker socket and local service access
+    network_mode: host
+    
+    volumes:
+      # Required: Docker socket for container monitoring
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Optional: Persist state across restarts
+      - ./data:/data
+    
+    environment:
+      # ===========================================
+      # TIMING CONFIGURATION
+      # ===========================================
+      
+      # Seconds of inactivity before triggering shutdown (default: 1800 = 30 min)
+      - IDLE_TIMEOUT=1800
+      
+      # Seconds between activity checks (default: 60)
+      - CHECK_INTERVAL=60
+      
+      # ===========================================
+      # SHUTDOWN WEBHOOK
+      # ===========================================
+      # URL to POST when idle timeout is reached
+      # Typically a Home Assistant webhook
+      - SHUTDOWN_WEBHOOK_URL=http://YOUR_HOME_ASSISTANT_IP:8123/api/webhook/YOUR_WEBHOOK_ID
+      
+      # ===========================================
+      # SERVICE CHECKS
+      # Format: SERVICE_<NAME>=type,target
+      # ===========================================
+      
+      # --- Docker Container Checks ---
+      # Check if a container is running
+      - SERVICE_JELLYFIN=docker,jellyfin
+      - SERVICE_PLEX=docker,plex
+      
+      # --- HTTP Endpoint Checks ---
+      # Check if an HTTP endpoint returns 200
+      - SERVICE_API=http,http://localhost:8080/health
+      
+      # --- TCP Port Checks ---
+      # Check if a port has connections (format: host:port)
+      - SERVICE_SSH=tcp,localhost:22
+      - SERVICE_SMB=tcp,localhost:445
+    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# ===========================================
+# CONFIGURATION EXAMPLES
+# ===========================================
+#
+# Media Server (Jellyfin/Plex):
+#   - SERVICE_JELLYFIN=docker,jellyfin
+#   - SERVICE_PLEX=docker,plex
+#
+# AI/ML Workloads:
+#   - SERVICE_OLLAMA=docker,ollama
+#   - SERVICE_OPENWEBUI=docker,open-webui
+#
+# File Sharing:
+#   - SERVICE_SMB=tcp,localhost:445
+#   - SERVICE_NFS=tcp,localhost:2049
+#
+# Network Services:
+#   - SERVICE_SSH=tcp,localhost:22
+#   - SERVICE_HTTP=http,http://localhost:80/health

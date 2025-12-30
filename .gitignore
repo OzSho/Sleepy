@@ -1,5 +1,76 @@
-# Ignore data directory (contains state files)
+# ===========================================
+# Sleepy - Git Ignore Configuration
+# ===========================================
+
+# Local deployment configurations (contains environment-specific settings)
+sleepy-local/
+
+# Data and state files
 data/
+*.db
+*.sqlite
+
+# Python
 *.pyc
+*.pyo
 __pycache__/
+*.egg-info/
+.eggs/
+dist/
+build/
+*.egg
+
+# Virtual environments
+venv/
+.venv/
+env/
 .env
+
+# Environment and secrets
+.env
+.env.local
+.env.*.local
+*.env
+secrets/
+*.pem
+*.key
+
+# IDE and editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Docker
+docker-compose.override.yml
+docker-compose.override.yaml
+
+# Local configuration (use .example files as templates)
+compose.yaml
+compose.yml
+docker-compose.yaml
+docker-compose.yml
+
+# Keep example files
+!examples/**/*.yaml
+!examples/**/*.yml
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
